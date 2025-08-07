@@ -17,7 +17,6 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    
     // Get user from token (mock implementation)
     const userId = 'user_123'; // In real app, decode from JWT
 

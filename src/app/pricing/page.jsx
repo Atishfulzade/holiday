@@ -12,6 +12,7 @@ import {
   Switch,
   Space,
   Modal,
+  message,
 } from 'antd';
 import {
   CheckOutlined,
@@ -19,7 +20,7 @@ import {
   RocketOutlined,
   StarOutlined,
 } from '@ant-design/icons';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import AppHeader from '../components/AppHeader';
 import AppFooter from '../components/AppFooter';
@@ -33,10 +34,35 @@ export default function PricingPage() {
   const [isAnnual, setIsAnnual] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState(null);
+  const [stripePrices, setStripePrices] = useState({});
+
+  useEffect(() => {
+    fetchStripePrices();
+  }, []);
+
+  const fetchStripePrices = async () => {
+    try {
+      const response = await fetch('/api/stripe/get-prices');
+      const data = await response.json();
+
+      if (data.success) {
+        // Create a mapping of plan types to price IDs
+        const priceMapping = {};
+        data.prices.forEach((price) => {
+          if (price.metadata?.plan_type) {
+            priceMapping[price.metadata.plan_type] = price.id;
+          }
+        });
+        setStripePrices(priceMapping);
+      }
+    } catch (error) {
+      console.error('Error fetching Stripe prices:', error);
+    }
+  };
 
   const plans = [
     {
-      name: 'Developer',
+      name: 'Basic',
       price: 0,
       annualPrice: 0,
       stripePriceId: null,
@@ -47,85 +73,43 @@ export default function PricingPage() {
       features: [
         '100 requests/day',
         '1,000 requests/month',
-        'Basic countries (25)',
-        'Community support',
-        'Basic documentation',
-        'Rate limiting: 10 req/min',
-      ],
-      limitations: [
-        'No historical data',
-        'No webhook support',
-        'No priority support',
+        'All countries (100+)',
+        'Email support',
       ],
     },
     {
-      name: 'Startup',
+      name: 'Premium',
       price: 29,
       annualPrice: 25,
-      stripePriceId: 'price_startup_monthly',
+      stripePriceId: stripePrices.premium_monthly,
       icon: <RocketOutlined />,
       color: '#1890ff',
       popular: true,
       description: 'Great for growing businesses and applications',
       features: [
-        '10,000 requests/day',
-        '300,000 requests/month',
+        '1,000 requests/day',
+        '10,000 requests/month',
         'All countries (100+)',
         'Email support',
         'Basic analytics',
-        'Rate limiting: 100 req/min',
-        'Historical data (2 years)',
-        'Multiple data formats',
       ],
-      limitations: ['No webhook support', 'No custom integrations'],
-    },
-    {
-      name: 'Business',
-      price: 99,
-      annualPrice: 85,
-      stripePriceId: 'price_business_monthly',
-      icon: <CrownOutlined />,
-      color: '#722ed1',
-      popular: false,
-      description: 'Ideal for medium businesses and SaaS platforms',
-      features: [
-        '100,000 requests/day',
-        '3,000,000 requests/month',
-        'All countries (100+)',
-        'Priority support',
-        'Advanced analytics',
-        'Rate limiting: 1000 req/min',
-        'Historical data (10 years)',
-        'Webhook notifications',
-        'Custom data sources',
-        'API key management',
-      ],
-      limitations: [],
     },
     {
       name: 'Enterprise',
-      price: 499,
-      annualPrice: 449,
-      stripePriceId: 'price_enterprise_monthly',
+      price: 99,
+      annualPrice: 85,
+      stripePriceId: stripePrices.enterprise_monthly,
       icon: <CrownOutlined />,
-      color: '#fa8c16',
+      color: '#722ed1',
       popular: false,
-      description: 'For large enterprises with high-volume needs',
+      description: 'For businesses with high-volume needs',
       features: [
-        'Unlimited requests*',
+        '10,000 requests/day',
+        '100,000 requests/month',
         'All countries (100+)',
-        '24/7 support',
-        'Custom integrations',
-        'SLA guarantees',
-        'Dedicated account manager',
-        'Historical data (unlimited)',
-        'White-label options',
-        'On-premise deployment',
-        'Custom data sources',
-        'Advanced security',
+        'Priority support',
+        'Basic analytics',
       ],
-      limitations: [],
-      custom: true,
     },
   ];
 
@@ -133,9 +117,10 @@ export default function PricingPage() {
     if (plan.price === 0) {
       // Redirect to free signup
       window.location.href = '/auth/register';
-    } else if (plan.custom) {
-      // Contact sales for enterprise
-      window.location.href = 'mailto:sales@holidayapi.com';
+    } else if (!plan.stripePriceId) {
+      message.error(
+        'Pricing information not available. Please try again later.'
+      );
     } else {
       // Show payment modal
       setSelectedPlan(plan);
@@ -180,10 +165,48 @@ export default function PricingPage() {
             </div>
           </div>
 
+          {/* Setup Notice */}
+          {Object.keys(stripePrices).length === 0 && (
+            <Card
+              style={{
+                marginBottom: 24,
+                background: '#fff7e6',
+                border: '1px solid #ffd591',
+              }}
+            >
+              <div style={{ textAlign: 'center' }}>
+                <Text>
+                  <strong>Setup Required:</strong> Stripe prices need to be
+                  created first.{' '}
+                  <Button
+                    type="link"
+                    onClick={async () => {
+                      try {
+                        const response = await fetch(
+                          '/api/stripe/create-prices',
+                          { method: 'POST' }
+                        );
+                        const data = await response.json();
+                        if (data.success) {
+                          message.success('Prices created successfully!');
+                          fetchStripePrices();
+                        }
+                      } catch (error) {
+                        message.error('Failed to create prices');
+                      }
+                    }}
+                  >
+                    Click here to create them
+                  </Button>
+                </Text>
+              </div>
+            </Card>
+          )}
+
           {/* Pricing Cards */}
-          <Row gutter={[24, 24]} justify="center">
+          <Row gutter={[32, 32]} justify="center">
             {plans.map((plan, index) => (
-              <Col xs={24} sm={12} lg={6} key={index}>
+              <Col xs={24} sm={12} lg={8} key={index}>
                 <Card
                   className="pricing-card"
                   style={{
@@ -192,6 +215,7 @@ export default function PricingPage() {
                     border: plan.popular
                       ? `2px solid ${plan.color}`
                       : '1px solid #f0f0f0',
+                    textAlign: 'center',
                   }}
                 >
                   {plan.popular && (
@@ -213,35 +237,47 @@ export default function PricingPage() {
                     </div>
                   )}
 
-                  <div style={{ textAlign: 'center', marginBottom: 24 }}>
+                  <div style={{ marginBottom: 24 }}>
                     <div
                       style={{
-                        fontSize: 32,
+                        fontSize: 48,
                         color: plan.color,
-                        marginBottom: 8,
+                        marginBottom: 16,
                       }}
                     >
                       {plan.icon}
                     </div>
-                    <Title level={3} style={{ marginBottom: 8 }}>
+                    <Title level={2} style={{ marginBottom: 8 }}>
                       {plan.name}
                     </Title>
                     <Text
                       type="secondary"
-                      style={{ display: 'block', marginBottom: 16 }}
+                      style={{ display: 'block', marginBottom: 24 }}
                     >
                       {plan.description}
                     </Text>
 
-                    <div style={{ marginBottom: 16 }}>
-                      <span style={{ fontSize: '2.5rem', fontWeight: 'bold' }}>
+                    <div style={{ marginBottom: 32 }}>
+                      <span
+                        style={{
+                          fontSize: '3rem',
+                          fontWeight: 'bold',
+                          color: plan.color,
+                        }}
+                      >
                         ${isAnnual ? plan.annualPrice : plan.price}
                       </span>
-                      <span style={{ color: '#666' }}>
+                      <span style={{ color: '#666', fontSize: '1.2rem' }}>
                         {plan.price === 0 ? '' : '/month'}
                       </span>
                       {isAnnual && plan.price > 0 && (
-                        <div style={{ fontSize: '12px', color: '#666' }}>
+                        <div
+                          style={{
+                            fontSize: '14px',
+                            color: '#666',
+                            marginTop: 4,
+                          }}
+                        >
                           Billed annually
                         </div>
                       )}
@@ -252,64 +288,41 @@ export default function PricingPage() {
                       size="large"
                       block
                       onClick={() => handleSubscribe(plan)}
+                      disabled={plan.price > 0 && !plan.stripePriceId}
                       style={{
                         background: plan.popular ? plan.color : undefined,
                         borderColor: plan.popular ? plan.color : undefined,
+                        height: '48px',
+                        fontSize: '16px',
+                        marginBottom: 32,
                       }}
                     >
                       {plan.price === 0
                         ? 'Get Started Free'
-                        : plan.custom
-                        ? 'Contact Sales'
                         : 'Start Free Trial'}
                     </Button>
                   </div>
 
-                  <List
-                    size="small"
-                    dataSource={plan.features}
-                    renderItem={(item) => (
-                      <List.Item style={{ padding: '4px 0', border: 'none' }}>
-                        <CheckOutlined
-                          style={{ color: '#52c41a', marginRight: 8 }}
-                        />
-                        <Text>{item}</Text>
-                      </List.Item>
-                    )}
-                  />
-
-                  {plan.limitations.length > 0 && (
-                    <div
-                      style={{
-                        marginTop: 16,
-                        paddingTop: 16,
-                        borderTop: '1px solid #f0f0f0',
-                      }}
-                    >
-                      <Text
-                        type="secondary"
-                        style={{
-                          fontSize: '12px',
-                          display: 'block',
-                          marginBottom: 8,
-                        }}
-                      >
-                        Limitations:
-                      </Text>
-                      {plan.limitations.map((limitation, idx) => (
-                        <div
-                          key={idx}
-                          style={{
-                            fontSize: '12px',
-                            color: '#999',
-                            marginBottom: 4,
-                          }}
+                  <div style={{ textAlign: 'left' }}>
+                    <List
+                      size="large"
+                      dataSource={plan.features}
+                      renderItem={(item) => (
+                        <List.Item
+                          style={{ padding: '12px 0', border: 'none' }}
                         >
-                          • {limitation}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                          <CheckOutlined
+                            style={{
+                              color: '#52c41a',
+                              marginRight: 12,
+                              fontSize: '16px',
+                            }}
+                          />
+                          <Text style={{ fontSize: '16px' }}>{item}</Text>
+                        </List.Item>
+                      )}
+                    />
+                  </div>
                 </Card>
               </Col>
             ))}

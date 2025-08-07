@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useStripe, useElements, CardElement } from '@stripe/react-stripe-js';
 import {
   Card,
@@ -9,8 +9,10 @@ import {
   Input,
   message,
   Typography,
-  Space,
   Alert,
+  Spin,
+  Row,
+  Col,
 } from 'antd';
 import { CreditCardOutlined, LockOutlined } from '@ant-design/icons';
 
@@ -35,10 +37,49 @@ export default function PaymentForm({ plan, onSuccess, onError }) {
   const stripe = useStripe();
   const elements = useElements();
   const [loading, setLoading] = useState(false);
+  const [priceLoading, setPriceLoading] = useState(true);
+  const [actualPriceId, setActualPriceId] = useState(null);
   const [form] = Form.useForm();
 
+  useEffect(() => {
+    // Get the actual price ID from Stripe
+    fetchPriceId();
+  }, [plan]);
+
+  const fetchPriceId = async () => {
+    try {
+      const response = await fetch('/api/stripe/get-prices');
+      const data = await response.json();
+
+      if (data.success) {
+        // Find the matching price for this plan
+        const planMapping = {
+          Premium: 'premium_monthly',
+          Enterprise: 'enterprise_monthly',
+        };
+
+        const planType = planMapping[plan.name];
+        const matchingPrice = data.prices.find(
+          (p) => p.metadata?.plan_type === planType
+        );
+
+        if (matchingPrice) {
+          setActualPriceId(matchingPrice.id);
+        } else {
+          throw new Error(`No price found for plan: ${plan.name}`);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching price ID:', error);
+      message.error('Failed to load pricing information');
+      onError(error);
+    } finally {
+      setPriceLoading(false);
+    }
+  };
+
   const handleSubmit = async (values) => {
-    if (!stripe || !elements) {
+    if (!stripe || !elements || !actualPriceId) {
       return;
     }
 
@@ -69,7 +110,7 @@ export default function PaymentForm({ plan, onSuccess, onError }) {
         throw new Error(paymentMethodError.message);
       }
 
-      // Create subscription
+      // Create subscription with actual price ID
       const response = await fetch('/api/stripe/create-subscription', {
         method: 'POST',
         headers: {
@@ -78,7 +119,7 @@ export default function PaymentForm({ plan, onSuccess, onError }) {
         },
         body: JSON.stringify({
           paymentMethodId: paymentMethod.id,
-          priceId: plan.stripePriceId,
+          priceId: actualPriceId, // Use the actual Stripe price ID
           customerInfo: {
             name: values.name,
             email: values.email,
@@ -120,11 +161,33 @@ export default function PaymentForm({ plan, onSuccess, onError }) {
     }
   };
 
+  if (priceLoading) {
+    return (
+      <Card
+        style={{ textAlign: 'center' }}
+        bodyStyle={{ padding: '40px 20px' }}
+      >
+        <Spin size="large" />
+        <div style={{ marginTop: 16 }}>Loading pricing information...</div>
+      </Card>
+    );
+  }
+
+  if (!actualPriceId) {
+    return (
+      <Card>
+        <Alert
+          message="Pricing Error"
+          description="Unable to load pricing information for this plan. Please try again or contact support."
+          type="error"
+          showIcon
+        />
+      </Card>
+    );
+  }
+
   return (
-    <Card
-      title="Payment Information"
-      style={{ maxWidth: 500, margin: '0 auto' }}
-    >
+    <div>
       <Alert
         message="Secure Payment"
         description="Your payment information is encrypted and secure. We use Stripe for payment processing."
@@ -135,24 +198,31 @@ export default function PaymentForm({ plan, onSuccess, onError }) {
       />
 
       <Form form={form} onFinish={handleSubmit} layout="vertical" size="large">
-        <Form.Item
-          name="name"
-          label="Full Name"
-          rules={[{ required: true, message: 'Please enter your full name' }]}
-        >
-          <Input placeholder="John Doe" />
-        </Form.Item>
-
-        <Form.Item
-          name="email"
-          label="Email"
-          rules={[
-            { required: true, message: 'Please enter your email' },
-            { type: 'email', message: 'Please enter a valid email' },
-          ]}
-        >
-          <Input placeholder="john@example.com" />
-        </Form.Item>
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="name"
+              label="Full Name"
+              rules={[
+                { required: true, message: 'Please enter your full name' },
+              ]}
+            >
+              <Input placeholder="John Doe" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="email"
+              label="Email"
+              rules={[
+                { required: true, message: 'Please enter your email' },
+                { type: 'email', message: 'Please enter a valid email' },
+              ]}
+            >
+              <Input placeholder="john@example.com" />
+            </Form.Item>
+          </Col>
+        </Row>
 
         <Form.Item label="Card Information" required>
           <div
@@ -175,38 +245,41 @@ export default function PaymentForm({ plan, onSuccess, onError }) {
           <Input placeholder="123 Main St" />
         </Form.Item>
 
-        <Space.Compact style={{ width: '100%' }}>
-          <Form.Item
-            name="city"
-            label="City"
-            style={{ width: '50%' }}
-            rules={[{ required: true, message: 'Please enter your city' }]}
-          >
-            <Input placeholder="New York" />
-          </Form.Item>
-          <Form.Item
-            name="state"
-            label="State"
-            style={{ width: '25%' }}
-            rules={[{ required: true, message: 'State required' }]}
-          >
-            <Input placeholder="NY" />
-          </Form.Item>
-          <Form.Item
-            name="zipCode"
-            label="ZIP Code"
-            style={{ width: '25%' }}
-            rules={[{ required: true, message: 'ZIP required' }]}
-          >
-            <Input placeholder="10001" />
-          </Form.Item>
-        </Space.Compact>
+        <Row gutter={8}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="city"
+              label="City"
+              rules={[{ required: true, message: 'Please enter your city' }]}
+            >
+              <Input placeholder="New York" />
+            </Form.Item>
+          </Col>
+          <Col xs={12} sm={6}>
+            <Form.Item
+              name="state"
+              label="State"
+              rules={[{ required: true, message: 'State required' }]}
+            >
+              <Input placeholder="NY" />
+            </Form.Item>
+          </Col>
+          <Col xs={12} sm={6}>
+            <Form.Item
+              name="zipCode"
+              label="ZIP Code"
+              rules={[{ required: true, message: 'ZIP required' }]}
+            >
+              <Input placeholder="10001" />
+            </Form.Item>
+          </Col>
+        </Row>
 
         <div
           style={{
             marginTop: 24,
             padding: 16,
-            background: '#f8f9fa',
+            background: 'var(--ant-color-fill-alter)',
             borderRadius: 6,
           }}
         >
@@ -252,6 +325,7 @@ export default function PaymentForm({ plan, onSuccess, onError }) {
             block
             size="large"
             icon={<CreditCardOutlined />}
+            style={{ borderRadius: 8 }}
           >
             Subscribe for ${plan.price}/month
           </Button>
@@ -265,6 +339,6 @@ export default function PaymentForm({ plan, onSuccess, onError }) {
           You can cancel your subscription at any time.
         </Text>
       </div>
-    </Card>
+    </div>
   );
 }

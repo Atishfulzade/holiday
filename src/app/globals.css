@@ -139,8 +139,7 @@ body {
 }
 
 body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(to bottom, transparent, rgb(var(--background-end-rgb))) rgb(var(--background-start-rgb));
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 a {
@@ -150,6 +149,7 @@ a {
 
 .ant-layout {
   min-height: 100vh;
+  transition: background-color 0.3s ease;
 }
 
 .code-editor {
@@ -162,6 +162,7 @@ a {
   border-radius: 6px;
   padding: 16px;
   margin-top: 16px;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
 .dark .api-response {
@@ -170,11 +171,16 @@ a {
 }
 
 .pricing-card {
-  transition: transform 0.2s ease-in-out;
+  transition: all 0.3s ease;
 }
 
 .pricing-card:hover {
   transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.dark .pricing-card:hover {
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
 }
 
 .hero-section {
@@ -183,10 +189,22 @@ a {
   padding: 80px 0;
 }
 
+@media (max-width: 768px) {
+  .hero-section {
+    padding: 40px 0;
+  }
+}
+
 .feature-icon {
   font-size: 48px;
   margin-bottom: 16px;
   color: #1890ff;
+}
+
+@media (max-width: 768px) {
+  .feature-icon {
+    font-size: 32px;
+  }
 }
 
 /* Ant Design theme variables */
@@ -197,7 +215,7 @@ a {
   --ant-error-color: #ff4d4f;
   --ant-font-size-base: 14px;
   --ant-line-height-base: 1.5715;
-  --ant-border-radius-base: 6px;
+  --ant-border-radius-base: 8px;
   --ant-box-shadow-base: 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 9px 28px 8px
     rgba(0, 0, 0, 0.05);
 }
@@ -211,13 +229,25 @@ a {
   background: #f1f1f1;
 }
 
+.dark ::-webkit-scrollbar-track {
+  background: #2f2f2f;
+}
+
 ::-webkit-scrollbar-thumb {
   background: #c1c1c1;
   border-radius: 4px;
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: #555;
+}
+
 ::-webkit-scrollbar-thumb:hover {
   background: #a8a8a8;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #777;
 }
 
 /* Loading spinner */
@@ -242,20 +272,20 @@ a {
 
 /* Responsive utilities */
 @media (max-width: 768px) {
-  .hero-section {
-    padding: 40px 0;
+  .ant-card-body {
+    padding: 16px;
   }
 
-  .hero-section h1 {
-    font-size: 2rem !important;
+  .ant-modal {
+    margin: 16px;
   }
 
-  .feature-icon {
-    font-size: 32px;
+  .ant-modal-content {
+    border-radius: 8px;
   }
 }
 
-/* Dark theme overrides */
+/* Dark theme improvements */
 .dark {
   --ant-primary-color: #177ddc;
   --ant-success-color: #49aa19;
@@ -310,4 +340,45 @@ a {
   background: #262626;
   border-color: #177ddc;
   color: #177ddc;
+}
+
+.dark .ant-modal-content {
+  background: #1f1f1f;
+}
+
+.dark .ant-modal-header {
+  background: #1f1f1f;
+  border-color: #303030;
+}
+
+.dark .ant-modal-title {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Responsive text sizing */
+@media (max-width: 576px) {
+  .ant-typography h1 {
+    font-size: 1.8rem !important;
+  }
+
+  .ant-typography h2 {
+    font-size: 1.5rem !important;
+  }
+
+  .ant-typography h3 {
+    font-size: 1.3rem !important;
+  }
+}
+
+/* Better mobile spacing */
+@media (max-width: 768px) {
+  .ant-row {
+    margin-left: -8px !important;
+    margin-right: -8px !important;
+  }
+
+  .ant-col {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
 }

@@ -61,7 +61,7 @@ export async function GET(request) {
     const subscriptionData = {
       id: subscription.id,
       status: subscription.status,
-      planName: getPlanName(price.id),
+      planName: getPlanName(price.metadata?.plan_type),
       price: price.unit_amount / 100,
       currency: price.currency,
       currentPeriodStart: subscription.current_period_start,
@@ -84,11 +84,10 @@ export async function GET(request) {
   }
 }
 
-function getPlanName(priceId) {
+function getPlanName(planType) {
   const planMap = {
-    price_startup_monthly: 'Startup',
-    price_business_monthly: 'Business',
-    price_enterprise_monthly: 'Enterprise',
+    premium_monthly: 'Premium',
+    enterprise_monthly: 'Enterprise',
   };
-  return planMap[priceId] || 'Unknown Plan';
+  return planMap[planType] || 'Unknown Plan';
 }
